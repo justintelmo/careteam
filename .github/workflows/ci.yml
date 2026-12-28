@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  pull_request:
+  workflow_call: # deploy.yml runs these same checks before deploying
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet test CareTeam.slnx
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test -- --run
+      - run: npm run build
+
+  bicep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: az bicep lint --file infra/main.bicep
+
+  what-if:
+    # Forks and Dependabot get no Azure login.
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.actor != 'dependabot[bot]'
+    needs: bicep
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job request the OIDC token that Azure trusts
+    env:
+      RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hide the subscription ID in public logs
+        run: echo "::add-mask::${{ vars.AZURE_SUBSCRIPTION_ID }}"
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_PR_CLIENT_ID }} # read-only identity
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: What-if
+        run: |
+          # Compare against the running image so the tag does not show up as a change.
+          image=$(az containerapp list -g "$RESOURCE_GROUP" \
+            --query "[?tags.app=='careteam'].properties.template.containers[0].image | [0]" -o tsv)
+          az deployment group what-if -g "$RESOURCE_GROUP" \
+            --parameters infra/main.dev.bicepparam \
+            ${image:+--parameters apiImage="$image"} \
+            --validation-level ProviderNoRbac > what-if.txt
+          { echo '### Bicep what-if'; echo '```'; cat what-if.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
