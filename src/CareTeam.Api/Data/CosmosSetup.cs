@@ -22,11 +22,18 @@ public static class CosmosSetup
         return services;
     }
 
+    // Emulator only. In Azure, Bicep creates these and the app's identity is not allowed to.
+    public static async Task EnsureCreatedAsync(CosmosClient client, CosmosOptions options)
+    {
+        Database database = await client.CreateDatabaseIfNotExistsAsync(options.DatabaseName);
+        await database.CreateContainerIfNotExistsAsync(options.ContainerName, "/participantId");
+    }
+
     private static CosmosClient CreateClient(CosmosOptions options)
     {
         var clientOptions = new CosmosClientOptions
         {
-            UseSystemTextJsonSerializerWithOptions = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+            UseSystemTextJsonSerializerWithOptions = CosmosDocument.Json
         };
 
         // Validation guarantees a connection string means the local emulator.

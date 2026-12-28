@@ -16,7 +16,7 @@ public sealed class CosmosCareTeamRepository(CosmosClient client, IOptions<Cosmo
         QueryAsync<Participant>(OfType(DocumentTypes.Participant), partition: null, ct);
 
     public Task<Participant?> GetParticipantAsync(string participantId, CancellationToken ct) =>
-        ReadAsync<Participant>(participantId, participantId, p => p.Type == DocumentTypes.Participant, ct);
+        ReadAsync<Participant>(participantId, participantId, DocumentTypes.Participant, ct);
 
     public Task SaveParticipantAsync(Participant participant, CancellationToken ct) =>
         UpsertAsync(participant, participant.ParticipantId, ct);
@@ -33,7 +33,7 @@ public sealed class CosmosCareTeamRepository(CosmosClient client, IOptions<Cosmo
     }
 
     public Task<CareTask?> GetTaskAsync(string participantId, string taskId, CancellationToken ct) =>
-        ReadAsync<CareTask>(participantId, taskId, t => t.Type == DocumentTypes.Task, ct);
+        ReadAsync<CareTask>(participantId, taskId, DocumentTypes.Task, ct);
 
     public Task SaveTaskAsync(CareTask task, CancellationToken ct) => UpsertAsync(task, task.ParticipantId, ct);
 
@@ -49,13 +49,13 @@ public sealed class CosmosCareTeamRepository(CosmosClient client, IOptions<Cosmo
         _container.UpsertItemAsync(document, new PartitionKey(participantId), cancellationToken: ct);
 
     // Point read by id + partition key: the cheapest operation in Cosmos.
-    private async Task<T?> ReadAsync<T>(string participantId, string id, Func<T, bool> isExpectedType, CancellationToken ct)
+    private async Task<T?> ReadAsync<T>(string participantId, string id, string type, CancellationToken ct)
         where T : class
     {
         try
         {
-            T document = await _container.ReadItemAsync<T>(id, new PartitionKey(participantId), cancellationToken: ct);
-            return isExpectedType(document) ? document : null;
+            JsonElement document = await _container.ReadItemAsync<JsonElement>(id, new PartitionKey(participantId), cancellationToken: ct);
+            return CosmosDocument.As<T>(document, type);
         }
         catch (CosmosException ex) when (ex.StatusCode == HttpStatusCode.NotFound && ex.SubStatusCode == 0)
         {
