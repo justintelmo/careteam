@@ -55,7 +55,7 @@ GitHub logs in to Azure with OIDC: each run gets a short-lived token, so there i
 Run in PowerShell from the repo root, after `az login` and `gh auth login`. The resource group has to exist already.
 
 ```powershell
-$rg    = "careteam-dev"   # change if yours differs
+$rg    = "rg-careteam-dev"   # change if yours differs
 $sub   = az account show --query id -o tsv
 $ten   = az account show --query tenantId -o tsv
 $scope = az group show -n $rg --query id -o tsv
