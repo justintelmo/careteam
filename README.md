@@ -2,7 +2,7 @@
 
 A prototype care-coordination app for a PACE-style care team. It uses synthetic data only.
 
-So far there is an ASP.NET Core (.NET 10) API on Cosmos DB with NUnit tests.
+So far there is an ASP.NET Core (.NET 10) API on Cosmos DB with NUnit tests, and a React web app.
 
 ## Run it locally
 
@@ -16,6 +16,19 @@ dotnet run --project src/CareTeam.Api -- --seed   # creates the database and 10 
 dotnet run --project src/CareTeam.Api             # http://localhost:5141
 dotnet test
 ```
+
+## Web app
+
+You need Node 22 or newer. Start the API first, then in a second terminal:
+
+```sh
+cd web
+npm install
+npm run dev            # http://localhost:5173
+npm test -- --run
+```
+
+The dev server forwards `/api` to the API on port 5141, so local development needs no CORS setup.
 
 ## Endpoints
 
