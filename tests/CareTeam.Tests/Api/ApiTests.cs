@@ -26,6 +26,7 @@ public class ApiTests
         {
             builder.UseEnvironment("Testing");
             builder.UseSetting("Cosmos:AccountEndpoint", "https://unused.invalid/");
+            builder.UseSetting("Cors:AllowedOrigins:0", "https://web.example");
             builder.ConfigureTestServices(services =>
             {
                 services.RemoveAll<ICareTeamRepository>();
@@ -138,6 +139,21 @@ public class ApiTests
 
         await AssertProblem(response, HttpStatusCode.InternalServerError);
         Assert.That(await response.Content.ReadAsStringAsync(), Does.Not.Contain("secret internals"));
+    }
+
+    // A preflight is the OPTIONS request a browser sends to ask whether a cross-origin call is allowed.
+    [TestCase("https://web.example", true)]
+    [TestCase("https://someone-else.example", false)]
+    public async Task Preflight_allows_only_configured_origins(string origin, bool allowed)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/participants");
+        request.Headers.Add("Origin", origin);
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type");
+
+        var response = await _client.SendAsync(request);
+
+        Assert.That(response.Headers.Contains("Access-Control-Allow-Origin"), Is.EqualTo(allowed));
     }
 
     private Task<HttpResponseMessage> Send(string method, string url, string? body)

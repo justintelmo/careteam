@@ -7,7 +7,10 @@ function respond(status: number, body: unknown) {
   return fetchMock
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 describe('api client', () => {
   it('posts a note as JSON', async () => {
@@ -20,6 +23,15 @@ describe('api client', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ author: 'RN Test', text: 'Synthetic note' }),
     })
+  })
+
+  it('calls the API host set at build time', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://api.example')
+    const fetchMock = respond(200, { id: 'p1' })
+
+    await getParticipant('p1')
+
+    expect(fetchMock).toHaveBeenCalledWith('https://api.example/api/participants/p1', undefined)
   })
 
   it('uses the validation messages from ProblemDetails', async () => {

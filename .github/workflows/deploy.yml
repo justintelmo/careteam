@@ -1,0 +1,118 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+# One deploy at a time, and never cancel one halfway.
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  IMAGE_REPOSITORY: justintelmo/careteam-api
+  RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+  STATIC_WEB_APP: stapp-careteam-dev
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      id-token: write # required by the what-if job in ci.yml, which is skipped here
+
+  image:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }} # issued per run, not stored
+      - name: Publish the API image
+        run: >-
+          dotnet publish src/CareTeam.Api -c Release -t:PublishContainer
+          -p:ContainerRegistry=ghcr.io
+          -p:ContainerRepository="$IMAGE_REPOSITORY"
+          -p:ContainerImageTag=${{ github.sha }}
+
+  # Infrastructure and the API together: Bicep owns which image the Container App runs.
+  infra:
+    needs: image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      api-url: ${{ steps.deploy.outputs.api-url }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Hide the subscription ID in public logs
+        run: echo "::add-mask::${{ vars.AZURE_SUBSCRIPTION_ID }}"
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy Bicep
+        id: deploy
+        run: |
+          url=$(az deployment group create -g "$RESOURCE_GROUP" \
+            --name "careteam-${{ github.run_number }}" \
+            --parameters infra/main.dev.bicepparam \
+            --parameters apiImage="ghcr.io/$IMAGE_REPOSITORY:${{ github.sha }}" \
+            --query properties.outputs.apiUrl.value -o tsv)
+          echo "api-url=$url" >> "$GITHUB_OUTPUT"
+
+  web:
+    needs: infra
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build
+        working-directory: web
+        env:
+          VITE_API_BASE_URL: ${{ needs.infra.outputs.api-url }}
+        run: |
+          npm ci
+          npm run build
+      - name: Hide the subscription ID in public logs
+        run: echo "::add-mask::${{ vars.AZURE_SUBSCRIPTION_ID }}"
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_DEPLOY_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      - name: Get the upload token
+        id: token
+        run: |
+          token=$(az staticwebapp secrets list -n "$STATIC_WEB_APP" -g "$RESOURCE_GROUP" \
+            --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "value=$token" >> "$GITHUB_OUTPUT"
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.token.outputs.value }}
+          action: upload
+          app_location: web/dist
+          skip_app_build: true
+          skip_api_build: true

@@ -8,6 +8,7 @@ param cosmosEndpoint string
 param cosmosDatabaseName string
 param cosmosContainerName string
 param appInsightsConnectionString string
+param webOrigin string
 
 // The shared space that container apps run in.
 resource environment 'Microsoft.App/managedEnvironments@2024-03-01' = {
@@ -79,6 +80,10 @@ resource app 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'Cosmos__ContainerName'
               value: cosmosContainerName
+            }
+            {
+              name: 'Cors__AllowedOrigins__0'
+              value: webOrigin
             }
             {
               name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'

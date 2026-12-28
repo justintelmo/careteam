@@ -59,6 +59,7 @@ module api 'modules/containerapp.bicep' = {
     cosmosDatabaseName: databaseName
     cosmosContainerName: containerName
     appInsightsConnectionString: monitoring.outputs.appInsightsConnectionString
+    webOrigin: web.outputs.url
   }
 }
 

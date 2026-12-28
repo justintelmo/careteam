@@ -11,6 +11,13 @@ builder.Services.AddControllers();
 builder.Services.AddProblemDetails();
 builder.Services.AddOpenApi();
 builder.Services.AddCosmosRepository();
+// CORS: which other web origins a browser may call this API from. None are configured locally,
+// where the Vite proxy keeps everything on one origin. This is not authentication.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
+    .WithOrigins(allowedOrigins)
+    .WithMethods("GET", "POST", "PATCH")
+    .WithHeaders("Content-Type")));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<ParticipantService>();
 builder.Services.AddScoped<TaskService>();
@@ -35,6 +42,7 @@ if (args.Contains("--seed"))
 app.UseExceptionHandler();    // first, so it catches everything below
 app.UseStatusCodePages();     // ProblemDetails body for bare 404/405
 app.UseHttpsRedirection();
+app.UseCors();                // answers preflights and adds the CORS headers
 
 if (app.Environment.IsDevelopment())
 {
