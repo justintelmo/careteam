@@ -32,4 +32,5 @@ resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
   }
 }
 
+output workspaceId string = workspace.id
 output appInsightsConnectionString string = appInsights.properties.ConnectionString

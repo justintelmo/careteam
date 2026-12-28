@@ -11,6 +11,9 @@ param location string = resourceGroup().location
 @allowed(['westus2', 'centralus', 'eastus2', 'westeurope', 'eastasia'])
 param swaLocation string = 'westus2'
 
+// The API's container image. It has to be pushed, and public, before deploying.
+param apiImage string
+
 // Several resources need globally unique names. uniqueString gives the same 13 characters
 // every time for the same resource group, so redeploys update instead of creating new ones.
 var suffix = uniqueString(resourceGroup().id)
@@ -42,13 +45,16 @@ module cosmos 'modules/cosmos.bicep' = {
   }
 }
 
-module api 'modules/appservice.bicep' = {
-  name: 'appservice'
+module api 'modules/containerapp.bicep' = {
+  name: 'containerapp'
   params: {
     location: location
     tags: tags
-    planName: 'plan-careteam-${env}'
-    appName: 'app-careteam-${env}-${suffix}'
+    environmentName: 'cae-careteam-${env}'
+    // Container app names max out at 32 characters.
+    appName: 'ca-careteam-${env}-${suffix}'
+    image: apiImage
+    workspaceId: monitoring.outputs.workspaceId
     cosmosEndpoint: cosmos.outputs.endpoint
     cosmosDatabaseName: databaseName
     cosmosContainerName: containerName
