@@ -1,5 +1,8 @@
 using CareTeam.Api.Data;
+using CareTeam.Api.Seed;
 using CareTeam.Api.Services;
+using Microsoft.Azure.Cosmos;
+using Microsoft.Extensions.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -14,6 +17,19 @@ builder.Services.AddScoped<TaskService>();
 builder.Services.AddScoped<NoteService>();
 
 var app = builder.Build();
+
+// "dotnet run -- --seed" loads demo data into the local emulator and exits.
+if (args.Contains("--seed"))
+{
+    var cosmos = app.Services.GetRequiredService<IOptions<CosmosOptions>>().Value;
+    if (!app.Environment.IsDevelopment() || string.IsNullOrEmpty(cosmos.ConnectionString))
+        throw new InvalidOperationException("Seeding only runs in Development against the local emulator.");
+
+    await CosmosSetup.EnsureCreatedAsync(app.Services.GetRequiredService<CosmosClient>(), cosmos);
+    await SeedData.SeedAsync(app.Services.GetRequiredService<ICareTeamRepository>(), CancellationToken.None);
+    app.Logger.LogInformation("Seed complete");
+    return;
+}
 
 // Middleware runs top to bottom on the way in, and bottom to top on the way out.
 app.UseExceptionHandler();    // first, so it catches everything below
