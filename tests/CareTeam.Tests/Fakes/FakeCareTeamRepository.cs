@@ -5,12 +5,15 @@ namespace CareTeam.Tests.Fakes;
 
 public sealed class FakeCareTeamRepository : ICareTeamRepository
 {
+    public Exception? Failure { get; set; }
     public Dictionary<string, Participant> Participants { get; } = [];
     public Dictionary<string, CareTask> Tasks { get; } = [];
     public Dictionary<string, Note> Notes { get; } = [];
 
     public Task<IReadOnlyList<Participant>> ListParticipantsAsync(CancellationToken ct) =>
-        Task.FromResult<IReadOnlyList<Participant>>([.. Participants.Values]);
+        Failure is null
+            ? Task.FromResult<IReadOnlyList<Participant>>([.. Participants.Values])
+            : Task.FromException<IReadOnlyList<Participant>>(Failure);
 
     public Task<Participant?> GetParticipantAsync(string participantId, CancellationToken ct) =>
         Task.FromResult(Participants.GetValueOrDefault(participantId));
