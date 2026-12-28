@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import { getParticipant, listNotes, listOpenTasks } from '../api/client'
+import { AddNoteForm } from '../components/AddNoteForm'
 import { NoteList } from '../components/NoteList'
 import { SummaryPanel } from '../components/SummaryPanel'
 import { TaskList } from '../components/TaskList'
@@ -35,6 +36,7 @@ export function ParticipantPage() {
 
           <section>
             <h2>Notes</h2>
+            <AddNoteForm key={participantId} participantId={participantId} onAdded={notes.reload} />
             {notes.data ? <NoteList notes={notes.data} /> : <p>Loading…</p>}
           </section>
         </>
