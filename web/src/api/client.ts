@@ -17,7 +17,9 @@ interface ProblemDetails {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api/participants${path}`, init)
+  // Empty locally (Vite proxies /api). The deploy workflow sets it to the API's URL.
+  const baseUrl = import.meta.env.VITE_API_BASE_URL ?? ''
+  const response = await fetch(`${baseUrl}/api/participants${path}`, init)
   if (!response.ok) {
     const problem: ProblemDetails | null = await response.json().catch(() => null)
     const message = problem?.errors
