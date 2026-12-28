@@ -61,7 +61,7 @@ $ten   = az account show --query tenantId -o tsv
 $scope = az group show -n $rg --query id -o tsv
 # This repo uses GitHub's ID-based subject format. For a fork, get yours with:
 #   gh api repos/OWNER/REPO/actions/oidc/customization/sub --jq .sub_claim_prefix
-$repo  = "repo:justintelmo@5210209/careteam@1514962098"
+$repo  = "repo:justintelmo@5210209/careteam@1514976595"
 
 # Custom role: read the resource group and run what-if, nothing else
 @{ Name = "CareTeam What-If"; IsCustom = $true; Description = "Read and run what-if"
